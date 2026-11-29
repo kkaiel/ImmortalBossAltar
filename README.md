@@ -1,4 +1,7 @@
-# ImmortalBossAltar 0.4.4
+# ImmortalBossAltar 0.4.5
+
+## 0.4.5 changes
+- Fixed End Crystal placement prevention by intercepting right-click interaction with obsidian/bedrock in End worlds. End crystals are entities, not blocks, so BlockPlaceEvent alone cannot detect their placement.
 
 ## 0.4.4 changes
 

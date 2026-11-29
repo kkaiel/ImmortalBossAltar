@@ -87,7 +87,7 @@ public final class ImmortalBossAltarPlugin extends JavaPlugin implements Listene
         if (getCommand("bossaltar") != null) getCommand("bossaltar").setExecutor(this);
         getServer().getPluginManager().registerEvents(this, this);
         recoverAfterEnable();
-        getLogger().info("ImmortalBossAltar 0.4.3 enabled. Persistent final-boss record: " + finalBossDefeated);
+        getLogger().info("ImmortalBossAltar 0.4.5 enabled. Persistent final-boss record: " + finalBossDefeated);
     }
 
     @Override public void onDisable() {
@@ -316,6 +316,29 @@ public final class ImmortalBossAltarPlugin extends JavaPlugin implements Listene
             event.setCancelled(true);
             event.getPlayer().sendMessage("§c커스텀 보스를 처치하기 전까지 엔드 월드에서는 엔더 수정을 설치할 수 없습니다.");
         }
+    }
+
+    // End crystals are spawned as entities by right-clicking obsidian/bedrock;
+    // they do not go through BlockPlaceEvent. Intercept the actual interaction.
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onEndCrystalUse(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (event.getHand() != EquipmentSlot.HAND) return;
+        if (finalBossDefeated) return;
+
+        Player player = event.getPlayer();
+        if (player.getWorld().getEnvironment() != World.Environment.THE_END) return;
+
+        ItemStack held = event.getItem();
+        if (held == null || held.getType() != Material.END_CRYSTAL) return;
+
+        Block clicked = event.getClickedBlock();
+        if (clicked == null) return;
+        Material target = clicked.getType();
+        if (target != Material.OBSIDIAN && target != Material.BEDROCK) return;
+
+        event.setCancelled(true);
+        player.sendMessage("§c커스텀 보스를 처치하기 전까지 엔드 월드에서는 엔더 수정을 설치할 수 없습니다.");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
