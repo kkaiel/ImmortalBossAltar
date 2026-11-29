@@ -307,9 +307,14 @@ public final class ImmortalBossAltarPlugin extends JavaPlugin implements Listene
                 return;
             }
         }
-        if (activeBoss != null && event.getBlockPlaced().getType() == Material.END_CRYSTAL) {
+        // Until the one-time custom boss has been defeated, block End Crystal
+        // placement everywhere in every End world. This prevents vanilla dragon
+        // respawn from reopening the exit portal before the custom boss is cleared.
+        if (event.getBlockPlaced().getType() == Material.END_CRYSTAL
+                && event.getBlockPlaced().getWorld().getEnvironment() == World.Environment.THE_END
+                && !finalBossDefeated) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("§c커스텀 보스 전투 중에는 바닐라 드래곤을 소환할 수 없습니다.");
+            event.getPlayer().sendMessage("§c커스텀 보스를 처치하기 전까지 엔드 월드에서는 엔더 수정을 설치할 수 없습니다.");
         }
     }
 
@@ -748,6 +753,26 @@ public final class ImmortalBossAltarPlugin extends JavaPlugin implements Listene
         damage.merge(attacker.getUniqueId(), actual, Double::sum); lastDamager = attacker.getUniqueId();
     }
 
+    /**
+     * Creates the configured MythicMobs item without using the give command.
+     * The returned Bukkit ItemStack can be safely added to inventory; any
+     * overflow is then dropped at the killer's location.
+     */
+    private ItemStack createMythicRewardItem(String internalName) {
+        try {
+            Class<?> mythicBukkitClass = Class.forName("io.lumine.mythic.bukkit.MythicBukkit");
+            Object mythicBukkit = mythicBukkitClass.getMethod("inst").invoke(null);
+            Object itemManager = mythicBukkitClass.getMethod("getItemManager").invoke(mythicBukkit);
+            Object itemStack = itemManager.getClass()
+                    .getMethod("getItemStack", String.class, int.class)
+                    .invoke(itemManager, internalName, 1);
+            return itemStack instanceof ItemStack stack && stack.getType() != Material.AIR ? stack : null;
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            getLogger().severe("MythicMobs 아이템 API 호출 실패: " + ex.getMessage());
+            return null;
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBossDeath(EntityDeathEvent event) {
         if (!(event.getEntity() instanceof EnderDragon dragon) || !isTrackedBoss(dragon)) return;
@@ -755,8 +780,23 @@ public final class ImmortalBossAltarPlugin extends JavaPlugin implements Listene
         UUID killerId = lastDamager;
         Player killer = killerId == null ? null : Bukkit.getPlayer(killerId);
         if (killer != null && killer.isOnline()) {
-            boolean ok = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mm items give " + killer.getName() + " " + getConfig().getString("reward.mythicmobs-item-internal-name", "EndDoomScoreSword") + " 1");
-            msg(killer, ok ? "reward-received" : "reward-failed");
+            String rewardId = getConfig().getString("reward.mythicmobs-item-internal-name", "EndDoomScoreSword");
+            ItemStack reward = createMythicRewardItem(rewardId);
+            if (reward != null) {
+                Map<Integer, ItemStack> overflow = killer.getInventory().addItem(reward);
+                if (overflow.isEmpty()) {
+                    msg(killer, "reward-received");
+                } else {
+                    for (ItemStack item : overflow.values()) {
+                        killer.getWorld().dropItemNaturally(killer.getLocation(), item);
+                    }
+                    killer.sendMessage("§e인벤토리가 가득 차 종언의 심판을 발밑에 떨어뜨렸습니다.");
+                }
+            } else {
+                msg(killer, "reward-failed");
+                getLogger().severe("MythicMobs 보상 아이템 생성 실패: " + rewardId
+                        + ". MythicMobs가 활성화되어 있고 아이템 내부 이름이 올바른지 확인하세요.");
+            }
             finalBossKiller = killer.getName();
         } else {
             finalBossKiller = killerId == null ? "판정 불가" : killerId.toString();

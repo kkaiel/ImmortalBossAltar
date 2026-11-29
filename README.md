@@ -1,8 +1,15 @@
-# ImmortalBossAltar 0.4.3
+# ImmortalBossAltar 0.4.4
+
+## 0.4.4 changes
+
+- The final-hit reward is generated from the configured MythicMobs item (`EndDoomScoreSword`) and added to the killer's inventory.
+- If the inventory has no room, the exact MythicMobs item is dropped naturally at the killer's location and the killer is notified.
+- End Crystal placement is blocked throughout every End-dimension world until the permanent custom-boss defeat record is saved.
+- After the custom boss is permanently defeated, End Crystal placement is allowed again so the vanilla Ender Dragon can be respawned.
 
 ## Manual altar coordinate setup
 
-The altar no longer guesses cardinal pedestal coordinates. This avoids incorrect coordinates after End world regeneration or custom fountain layouts.
+The altar does not guess cardinal pedestal coordinates. This avoids incorrect coordinates after End world regeneration or custom fountain layouts.
 
 1. In the End, look at the central fountain's top support BEDROCK and run `/bossaltar setcenter`.
 2. Look directly at the first intended pedestal BEDROCK and run `/bossaltar setpedestal 1`.
